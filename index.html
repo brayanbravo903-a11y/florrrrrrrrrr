@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Te amo, mi pingüinita · 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #2b0920 0%, #0d0210 58%, #020105 100%);
+      font-family: "Quicksand", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .title-overlay {
+      position: fixed;
+      top: 32px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      padding: 0 20px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.65s ease;
+    }
+    .title-overlay.hidden { opacity: 0; }
+    .title-overlay .small {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(0.95rem, 3.6vw, 1.2rem);
+      color: rgba(255, 226, 242, 0.9);
+      letter-spacing: 0.05em;
+    }
+    .title-overlay h1 {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      font-size: clamp(2.1rem, 8.2vw, 3.3rem);
+      line-height: 1.04;
+      color: #fff4fa;
+      text-shadow: 0 0 20px rgba(255, 75, 165, 0.85);
+      margin: 2px 0;
+    }
+    .hud {
+      position: fixed;
+      bottom: 18px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .btn {
+      pointer-events: auto;
+      background: rgba(24, 7, 24, 0.84);
+      border: 1px solid rgba(255, 165, 212, 0.55);
+      color: #ffeaf4;
+      font-family: "Quicksand", sans-serif;
+      font-weight: 700;
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .btn.active {
+      background: rgba(236, 72, 153, 0.45);
+      border-color: rgba(255, 225, 242, 0.9);
+    }
+  </style>
+</head>
+<body>
+  <div class="title-overlay" id="titleOverlay">
+    <div class="small">Empezar un 2027 juntos</div>
+    <h1>“Te amo, mi pingüinita”</h1>
+    <div class="small">en cada pétalo y en mil idiomas</div>
+  </div>
+
+  <canvas id="c"></canvas>
+
+  <div class="hud">
+    <button class="btn active" id="tourBtn">Zoom automático</button>
+    <button class="btn" id="replayBtn">Florecer</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.165.0/build/three.module.js";
+
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x09020c, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(0, 1.85, 8.8);
+
+    const PHRASES = [
+      "Te amo mi pingüinita",
+      "2027 juntos",
+      "I love you",
+      "Je t'aime",
+      "Ti amo",
+      "Eu te amo",
+      "Aishiteru",
+      "Saranghae",
+      "Ich liebe dich",
+      "Te quiero",
+      "Mi pingüinita",
+      "Siempre tú y yo"
+    ];
+
+    function makePetalTexture(variant = 0, mirror = false) {
+      const w = 1024, h = 1024;
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      const g = cv.getContext("2d");
+
+      g.save();
+      if (mirror) {
+        g.translate(w, 0);
+        g.scale(-1, 1);
+      }
+
+      g.beginPath();
+      g.moveTo(w * 0.5, h * 0.99);
+      g.bezierCurveTo(w * 0.06, h * 0.86, w * 0.01, h * 0.34, w * 0.18, h * 0.10);
+      g.bezierCurveTo(w * 0.34, h * 0.01, w * 0.66, h * 0.01, w * 0.82, h * 0.10);
+      g.bezierCurveTo(w * 0.99, h * 0.34, w * 0.94, h * 0.86, w * 0.5, h * 0.99);
+      g.closePath();
+      g.clip();
+
+      const grad = g.createLinearGradient(0, h, 0, 0);
+      if (variant % 3 === 0) {
+        grad.addColorStop(0, "#4a0526");
+        grad.addColorStop(0.35, "#9d174d");
+        grad.addColorStop(0.72, "#ec4899");
+        grad.addColorStop(1, "#fbcfe8");
+      } else if (variant % 3 === 1) {
+        grad.addColorStop(0, "#500724");
+        grad.addColorStop(0.38, "#be185d");
+        grad.addColorStop(0.75, "#f472b6");
+        grad.addColorStop(1, "#fde68a");
+      } else {
+        grad.addColorStop(0, "#3b072e");
+        grad.addColorStop(0.36, "#831843");
+        grad.addColorStop(0.74, "#db2777");
+        grad.addColorStop(1, "#f9a8d4");
+      }
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+
+      const shade = g.createLinearGradient(0, 0, w, 0);
+      shade.addColorStop(0, "rgba(25, 0, 14, 0.34)");
+      shade.addColorStop(0.5, "rgba(255, 255, 255, 0.06)");
+      shade.addColorStop(1, "rgba(25, 0, 14, 0.34)");
+      g.fillStyle = shade;
+      g.fillRect(0, 0, w, h);
+
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const rows = 14;
+      for (let r = 0; r < rows; r++) {
+        const y = h * (0.14 + (r / (rows - 1)) * 0.74);
+        const phrase = PHRASES[(r + variant * 3) % PHRASES.length];
+        const isMain = phrase.includes("pingüinita") || phrase.includes("2027");
+        const fontSize = isMain ? 44 : 34;
+        g.font = `700 ${fontSize}px "Quicksand", sans-serif`;
+
+        g.lineWidth = 7;
+        g.strokeStyle = "rgba(38, 2, 20, 0.78)";
+        g.strokeText(phrase, w * 0.5, y);
+
+        g.fillStyle = isMain ? "#fff3a1" : "#ffffff";
+        g.fillText(phrase, w * 0.5, y);
+      }
+
+      g.strokeStyle = "rgba(255, 240, 248, 0.72)";
+      g.lineWidth = 10;
+      g.beginPath();
+      g.moveTo(w * 0.5, h * 0.99);
+      g.bezierCurveTo(w * 0.06, h * 0.86, w * 0.01, h * 0.34, w * 0.18, h * 0.10);
+      g.bezierCurveTo(w * 0.34, h * 0.01, w * 0.66, h * 0.01, w * 0.82, h * 0.10);
+      g.bezierCurveTo(w * 0.99, h * 0.34, w * 0.94, h * 0.86, w * 0.5, h * 0.99);
+      g.stroke();
+      g.restore();
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const frontTex = [makePetalTexture(0, false), makePetalTexture(1, false), makePetalTexture(2, false)];
+    const backTex  = [makePetalTexture(0, true),  makePetalTexture(1, true),  makePetalTexture(2, true)];
+
+    function makeStarTex() {
+      const s = 64;
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = s;
+      const g = cv.getContext("2d");
+      const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.4, "rgba(255,180,225,0.55)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, s, s);
+      return new THREE.CanvasTexture(cv);
+    }
+
+    const roseGroup = new THREE.Group();
+    roseGroup.position.set(0, -0.78, 0);
+    scene.add(roseGroup);
+
+    function createPetalGeometry(width, height, curl, cup) {
+      const geom = new THREE.PlaneGeometry(width, height, 14, 14);
+      const pos = geom.attributes.position;
+      const uv = geom.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        const xNorm = (u - 0.5) * 2;
+        const shoulder = Math.sin(Math.pow(v, 0.55) * Math.PI * 0.94);
+        const x = xNorm * (width * 0.52) * (0.28 + shoulder * 0.72);
+        const y = v * height;
+        const cupZ = -(1 - xNorm * xNorm) * cup * Math.sin(v * Math.PI * 0.85);
+        const curlZ = Math.pow(v, 2.7) * curl;
+        pos.setXYZ(i, x, y, cupZ + curlZ);
+      }
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.25, 0);
+    roseGroup.add(headGroup);
+
+    const goldenAngle = 2.39996323;
+    const rings = [
+      { count: 4,  r: 0.14, w: 0.96, h: 1.24, closedTilt: -0.28, openTilt: 0.48, curl: 0.10, cup: 0.24, y: 0.24 },
+      { count: 6,  r: 0.28, w: 1.18, h: 1.36, closedTilt: -0.22, openTilt: 0.78, curl: 0.16, cup: 0.28, y: 0.16 },
+      { count: 8,  r: 0.44, w: 1.38, h: 1.46, closedTilt: -0.16, openTilt: 1.04, curl: 0.24, cup: 0.32, y: 0.08 },
+      { count: 10, r: 0.60, w: 1.56, h: 1.54, closedTilt: -0.12, openTilt: 1.26, curl: 0.32, cup: 0.34, y: 0.00 },
+      { count: 12, r: 0.76, w: 1.72, h: 1.58, closedTilt: -0.08, openTilt: 1.42, curl: 0.40, cup: 0.34, y: -0.08 }
+    ];
+
+    const petalPivots = [];
+    let globalIndex = 0;
+
+    rings.forEach((ring, ri) => {
+      const geo = createPetalGeometry(ring.w, ring.h, ring.curl, ring.cup);
+      for (let i = 0; i < ring.count; i++) {
+        const tIdx = (i + ri) % 3;
+        const frontMat = new THREE.MeshBasicMaterial({ map: frontTex[tIdx], transparent: true, opacity: 0.95, side: THREE.FrontSide, depthWrite: false });
+        const backMat  = new THREE.MeshBasicMaterial({ map: backTex[tIdx],  transparent: true, opacity: 0.95, side: THREE.BackSide,  depthWrite: false });
+
+        const angle = globalIndex * goldenAngle;
+        globalIndex++;
+
+        const pivot = new THREE.Group();
+        pivot.position.set(Math.cos(angle) * ring.r, ring.y, Math.sin(angle) * ring.r);
+        pivot.rotation.y = -angle + Math.PI / 2;
+
+        pivot.add(new THREE.Mesh(geo, frontMat));
+        pivot.add(new THREE.Mesh(geo, backMat));
+        headGroup.add(pivot);
+        petalPivots.push({ pivot, closedTilt: ring.closedTilt, openTilt: ring.openTilt, delay: ri * 0.12 });
+      }
+    });
+
+    const calyxMat = new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.55 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const sepal = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 5, 1, true), calyxMat);
+      sepal.position.set(Math.cos(a) * 0.25, -0.25, Math.sin(a) * 0.25);
+      sepal.rotation.z = Math.cos(a) * 0.72;
+      sepal.rotation.x = -Math.sin(a) * 0.72;
+      headGroup.add(sepal);
+    }
+
+    const stemMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, wireframe: true, transparent: true, opacity: 0.45 });
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.02, 0),
+      new THREE.Vector3(0.06, 0.15, 0.04),
+      new THREE.Vector3(-0.07, -1.0, -0.03),
+      new THREE.Vector3(0.04, -2.5, 0)
+    ]);
+    roseGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 24, 0.06, 6, false), stemMat));
+
+    function makeLeaf(len, wid) {
+      const geo = new THREE.PlaneGeometry(wid, len, 8, 10);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const u = (uv.getX(i) - 0.5) * 2;
+        const v = uv.getY(i);
+        const shape = Math.sin(v * Math.PI) * (1 - v * 0.15);
+        pos.setX(i, u * wid * 0.5 * shape);
+        pos.setY(i, v * len);
+        pos.setZ(i, -(u * u) * 0.07);
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, stemMat);
+    }
+
+    const leafL = makeLeaf(1.45, 0.84);
+    leafL.position.set(0.02, -0.25, 0.04);
+    leafL.rotation.set(0.32, -0.2, 1.18);
+    roseGroup.add(leafL);
+
+    const leafR = makeLeaf(1.52, 0.88);
+    leafR.position.set(-0.04, -0.62, -0.03);
+    leafR.rotation.set(0.28, 0.2, -1.18);
+    roseGroup.add(leafR);
+
+    const starPos = new Float32Array(1500 * 3);
+    for (let i = 0; i < 1500 * 3; i++) starPos[i] = (Math.random() - 0.5) * 34;
+    const stars = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(starPos, 3)),
+      new THREE.PointsMaterial({ size: 0.14, map: makeStarTex(), color: 0xffeef8, transparent: true, opacity: 0.68, depthWrite: false })
+    );
+    scene.add(stars);
+
+    let autoTour = true;
+    let userYaw = 0, userPitch = 0.25, dragging = false, px = 0, py = 0;
+    let bloomStart = performance.now();
+
+    const tourBtn = document.getElementById("tourBtn");
+    const titleOverlay = document.getElementById("titleOverlay");
+
+    tourBtn.addEventListener("click", () => {
+      autoTour = !autoTour;
+      tourBtn.classList.toggle("active", autoTour);
+    });
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      bloomStart = performance.now();
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      autoTour = false;
+      tourBtn.classList.remove("active");
+      px = e.clientX; py = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      userYaw += (e.clientX - px) * 0.008;
+      userPitch = Math.max(-0.4, Math.min(1.2, userPitch + (e.clientY - py) * 0.006));
+      px = e.clientX; py = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      const t = clock.getElapsedTime();
+      const bElapsed = (performance.now() - bloomStart) / 1000;
+
+      // Ciclo continuo: 0..4.5s abre, 4.5..7.5s abierta respirando, 7.5..10.5s se cierra suave y vuelve a abrir
+      const loopPeriod = 10.5;
+      const pTime = bElapsed % loopPeriod;
+      let openFactor = 0;
+      if (pTime < 4.5) {
+        openFactor = easeInOutCubic(pTime / 4.5);
+      } else if (pTime < 7.5) {
+        openFactor = 1 + Math.sin((pTime - 4.5) * 2.1) * 0.06;
+      } else {
+        openFactor = 1 - easeInOutCubic((pTime - 7.5) / 3.0);
+      }
+
+      for (const p of petalPivots) {
+        const localOpen = Math.max(0, Math.min(1, openFactor * 1.15 - p.delay * 0.45));
+        p.pivot.rotation.x = p.closedTilt + (p.openTilt - p.closedTilt) * localOpen + Math.sin(t * 1.5 + p.delay * 5) * 0.02;
+      }
+
+      // Rosa siempre erguida (sin inclinación lateral en X)
+      roseGroup.rotation.x = 0;
+
+      if (autoTour) {
+        const cyc = (t % 16) / 16;
+        const zoomIn = (cyc > 0.22 && cyc < 0.78) ? Math.sin(((cyc - 0.22) / 0.56) * Math.PI) : 0;
+        camera.position.lerp(new THREE.Vector3(Math.sin(t * 0.25) * 0.85, 2.0 + zoomIn * 1.6, 8.9 - zoomIn * 3.8), 0.05);
+        camera.lookAt(0, 0.95, 0);
+        roseGroup.rotation.y = t * 0.26;
+        titleOverlay.classList.toggle("hidden", zoomIn > 0.45);
+      } else {
+        roseGroup.rotation.y = userYaw;
+        camera.position.lerp(new THREE.Vector3(0, 1.85 + userPitch * 1.5, 8.6), 0.08);
+        camera.lookAt(0, 0.95, 0);
+        titleOverlay.classList.remove("hidden");
+      }
+
+      stars.rotation.y = t * 0.012;
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+  </script>
+</body>
+</html>
